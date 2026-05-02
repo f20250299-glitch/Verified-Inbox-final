@@ -1,0 +1,71 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "A student using Verified Inbox",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "forwardingAddress": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "name", "forwardingAddress", "createdAt"]
+    },
+    "Email": {
+      "title": "Email Message",
+      "description": "An email forwarded by the user for verification",
+      "type": "object",
+      "properties": {
+        "sender": {
+          "type": "string"
+        },
+        "address": {
+          "type": "string"
+        },
+        "subject": {
+          "type": "string"
+        },
+        "snippet": {
+          "type": "string"
+        },
+        "content": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "isVerified": {
+          "type": "boolean"
+        },
+        "isSuspicious": {
+          "type": "boolean"
+        },
+        "trustScore": {
+          "type": "number"
+        }
+      },
+      "required": ["sender", "address", "subject", "content", "createdAt", "isVerified", "isSuspicious", "trustScore"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "User",
+      "description": "Stores user profiles."
+    },
+    "users/{userId}/emails/{emailId}": {
+      "schema": "Email",
+      "description": "Stores emails forwarded by the particular user."
+    }
+  }
+}

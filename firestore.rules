@@ -1,0 +1,61 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitives
+    function isSignedIn() { return request.auth != null; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+
+    // Validation Blueprint for User
+    function isValidUser(data) {
+      return data.keys().hasAll(['email', 'name', 'forwardingAddress', 'createdAt']) &&
+             data.keys().size() == 4 &&
+             data.email is string && data.email.size() <= 100 &&
+             data.name is string && data.name.size() <= 100 &&
+             data.forwardingAddress is string && data.forwardingAddress.size() <= 100 &&
+             data.createdAt == request.time;
+    }
+
+    // Validation Blueprint for Email
+    function isValidEmail(data) {
+      return data.keys().hasAll(['sender', 'address', 'subject', 'snippet', 'content', 'createdAt', 'isVerified', 'isSuspicious', 'trustScore']) &&
+             data.keys().size() == 9 &&
+             data.sender is string && data.sender.size() <= 100 &&
+             data.address is string && data.address.size() <= 100 &&
+             data.subject is string && data.subject.size() <= 200 &&
+             data.snippet is string && data.snippet.size() <= 500 &&
+             data.content is string && data.content.size() <= 10000 &&
+             data.createdAt == request.time &&
+             data.isVerified is bool &&
+             data.isSuspicious is bool &&
+             data.trustScore is number && data.trustScore >= 0 && data.trustScore <= 100;
+    }
+
+    // Path Rules
+    match /users/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+      allow create: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidUser(incoming());
+      // For updates, the createdAt should remain the same, so we don't update it. 
+      // But we probably don't need updates for user right now, or if we do, we need to handle it properly.
+      allow update: if false; 
+    }
+
+    match /users/{userId}/emails/{emailId} {
+      // Must be signed in, be the owner of the user document (or part of it).
+      // Since it's user's subcollection, we assume user owns it if request.auth.uid == userId.
+      allow get: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(emailId);
+      allow list: if isSignedIn() && request.auth.uid == userId;
+      // We allow create for the user so they can "forward" (simulate forwarding) an email
+      allow create: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidEmail(incoming()) && exists(/databases/$(database)/documents/users/$(userId));
+      allow update: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && false; // no updates needed yet
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId) && isValidId(emailId); // allow delete
+    }
+  }
+}
